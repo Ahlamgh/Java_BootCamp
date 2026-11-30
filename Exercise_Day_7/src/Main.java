@@ -56,6 +56,7 @@ public class Main {
 
     public static void main(String[] args) {
         Scanner input = new Scanner(System.in);
+
         System.out.print("enter the first number: ");
         int num1 = input.nextInt();
         System.out.print("enter the second number: ");
@@ -82,7 +83,8 @@ public class Main {
         System.out.println("enter password for checkin . \nPassword rules:\n" +
                 "A password must have at least ten characters.\n" +
                 "A password consists of only letters and digits.\n" +
-                "A password must contain at least two digits.");
+                "A password must contain at least two digits. \n");
+        System.out.println("enter password : ");
         String pass = input.nextLine();
         checkPassword(pass);
         //******************************************************************
