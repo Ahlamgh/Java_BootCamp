@@ -129,13 +129,13 @@ public class Main {
         Enter the maximum value of the range: 100
         Enter the number of random numbers to generate:5
         Random numbers within the specified range:71 - 98 - 96 -71 -71 */
-        /*System.out.print("Enter the minimum value of the range : ");
+        System.out.print("Enter the minimum value of the range : ");
         int min = input.nextInt();
         System.out.print("Enter the maximum value of the range : ");
         int max = input.nextInt();
         System.out.print("Enter the number of random numbers to generate : ");
         int genNum = input.nextInt();
-        randomGenerator(min, max,genNum);*/
+        randomGenerator(min, max,genNum);
 
     //*********************************************************************************
     /* 7. Write a program that checks the strength of a password.
@@ -151,7 +151,7 @@ public class Main {
     . Special characters: Absence (0 points), Presence (2 points).
     . Uppercase and lowercase letters: Absence of both (0 points), presence of both (3 points).
     */
-    /*System.out.print("enter password: ");
+    System.out.print("enter password: ");
     String password = input.nextLine();
 
     int score = checkLength(password) + checkSpecialCharacters(password) + checkUpperCaseLowerCase(password);
@@ -161,7 +161,7 @@ public class Main {
     else if (score >= 5)
         System.out.println("Moderately strong password");
     else
-        System.out.println("Weak password");*/
+        System.out.println("Weak password");
 
     //*************************************************************************************
     /* 8. Create a method that generates the Fibonacci sequence up to a specified number of terms.
