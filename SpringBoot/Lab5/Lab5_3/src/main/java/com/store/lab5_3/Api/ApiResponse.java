@@ -1,0 +1,11 @@
+package com.store.lab5_3.Api;
+
+import lombok.AllArgsConstructor;
+import lombok.Data;
+
+@Data
+@AllArgsConstructor
+public class ApiResponse {
+    private String message;
+
+}
