@@ -161,14 +161,7 @@ public class MerchantStockService {
         return price - discount;
     }
 
-    public double calculateShipping(HashMap<String, Integer> order){
-        double totalShipping = 0;
-        for(String merchantId : order.keySet()){
-            Merchant merchant = merchantService.findMerchantById(merchantId);
-            totalShipping += merchant.getShippingFee();
-        }
-        return totalShipping;
-    }
+
     //-------------5)competitivePricing--for Merchant----------------
     public HashMap<String, Object> competitivePriceAnalysis(String merchantId, String productId){
 

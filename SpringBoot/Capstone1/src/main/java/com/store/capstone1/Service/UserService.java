@@ -12,8 +12,11 @@ import java.util.*;
 public class UserService {
     ArrayList<User> users = new ArrayList<>();
     ArrayList<Purchase> purchases = new ArrayList<>();
+    ArrayList<SplitRequest> splitRequests = new ArrayList<>();
+
     private int groupCounter = 1;
     private int purchaseCounter = 1;
+    private int requestCounter = 1;
 
     private final ProductService productService;
     private final MerchantService merchantService;
@@ -148,7 +151,10 @@ public class UserService {
     }//end detect
 
     //------------3) spilt payment--------:
-    public int splitPayment(String productId, String merchantId, ArrayList<String> userIds){
+    //1)Request spilt:
+    public int splitPayment(String creatorId, String productId, String merchantId, ArrayList<String> userIds){
+        //Add creator
+        userIds.add(creatorId);
         // Check user list
         if(userIds == null || userIds.size() < 2){
             return 6;
@@ -180,7 +186,10 @@ public class UserService {
         double finalPrice = merchantStockService.calculateFinalPrice(ms);
         double splitPrice = finalPrice / uniqUserIds.size();
 
-        ArrayList<User> participants = new ArrayList<>();
+        //ArrayList<User> participants = new ArrayList<>();
+        //for usersIds and their status:
+        HashMap<String, String> responses = new HashMap<>();
+
         // Validate all users before payment
         for(String userId : uniqUserIds){
             User user = findUserById(userId);
@@ -190,26 +199,180 @@ public class UserService {
             if(user.getBalance() < splitPrice){
                 return 1;
             }
-            participants.add(user);
+           // participants.add(user);
+
+            //Creator automatically accepts:
+            if(userId.equalsIgnoreCase(creatorId)){
+                responses.put(user.getId(), "ACCEPTED");
+            }else{
+                responses.put(user.getId(), "PENDING");
+            }
         }
 
         // Create shared purchase information
-        String groupId = String.format("G%03d", groupCounter++);
+        /*String groupId = String.format("G%03d", groupCounter++);
         LocalDateTime purchaseDate = LocalDateTime.now();
 
         // Deduct balance and save purchases
-        for(User user : participants){
+        /*for(User user : participants){
             user.setBalance(user.getBalance() - splitPrice);
             String purchaseId = String.format("PUR%03d", purchaseCounter++);
             Purchase purchase = new Purchase(purchaseId, user.getId(), productId, merchantId,
                                 finalPrice, splitPrice, purchaseDate, false, groupId);
             purchases.add(purchase);
-        }
+        }*/
+        //Create Request and send it
+        String requestId = String.format("R%03d", requestCounter++);
+        SplitRequest request = new SplitRequest(requestId, creatorId, productId, merchantId, finalPrice,
+                splitPrice, responses, "PENDING", null);
+        splitRequests.add(request);
 
         // Reduce stock only once
-        ms.setStock(ms.getStock() - 1);
+        //ms.setStock(ms.getStock() - 1);
         return 0;
     }//end split
+
+    //2)get all pending request for a user:-------------------
+
+    public ArrayList<SplitRequest> getPendingRequests(String userId){
+        User user = findUserById(userId);
+        if(user == null){
+            return null;
+        }
+        ArrayList<SplitRequest> pendingRequests = new ArrayList<>();
+        for(SplitRequest request : splitRequests){
+            //find response(status of a user from splitRequest)
+            String response = request.getResponses().get(user.getId());
+            //requestSplit is Pending and a user response Pending
+            if(request.getStatus().equals("PENDING") && response != null && response.equals("PENDING")){
+                pendingRequests.add(request);
+            }
+        }
+        return pendingRequests;
+    }
+
+    //3)Respond to Split Payment------------------
+
+    public int respondToSplitPayment(String id, String userId, String response){
+        User user = findUserById(userId);
+        if(user == null){
+            return 1;
+        }
+
+        for(SplitRequest request : splitRequests){
+            if(request.getId().equalsIgnoreCase(id)){
+                // Check request status
+                if(!request.getStatus().equals("PENDING")){
+                    return 2;
+                }
+
+                HashMap<String, String> responses = request.getResponses();
+                // Check participant
+                if(!responses.containsKey(user.getId())){
+                    return 3;
+                }
+
+                // check if user has action before(not pending anymore)
+                if(!responses.get(user.getId()).equals("PENDING")){
+                    return 4;
+                }
+
+                // User Reject request
+                if(response.equalsIgnoreCase("reject")){
+                    responses.put(user.getId(), "REJECTED");
+                    request.setStatus("REJECTED");
+                    return 5;
+                }
+
+                // Validate response
+                if(!response.equalsIgnoreCase("accept")){
+                    return 6;
+                }
+
+                // user accepts request
+                responses.put(user.getId(), "ACCEPTED");
+
+                // Wait for other participants(not all participates accept yet)
+                if(responses.containsValue("PENDING")){
+                    return 7;
+                }
+
+                String productId = request.getProductId();
+                String merchantId = request.getMerchantId();
+
+                // Check product
+                Product product = productService.findProductById(productId);
+                if(product == null){
+                    request.setStatus("FAILED");
+                    return 8;
+                }
+
+                // Check merchant
+                Merchant merchant = merchantService.findMerchantById(merchantId);
+                if(merchant == null){
+                    request.setStatus("FAILED");
+                    return 9;
+                }
+
+                // Check merchant stock
+                MerchantStock ms = merchantStockService.findMerchantByMerchntIdProductId(productId, merchantId);
+                if(ms == null || ms.getStock() <= 0){
+                    request.setStatus("FAILED");
+                    return 10;
+                }
+
+                // Check price not change while waiting participants actions
+                double finalPrice = merchantStockService.calculateFinalPrice(ms);
+                if(finalPrice != request.getTotalPrice()){
+                    request.setStatus("FAILED");
+                    return 11;
+                }
+
+                double splitPrice = request.getSplitPrice();
+                ArrayList<User> participants = new ArrayList<>();
+
+                // Validate all users before payment
+                for(String participantId : responses.keySet()){
+                    User participant = findUserById(participantId);
+                    //check user exist
+                    if(participant == null){
+                        request.setStatus("FAILED");
+                        return 1;
+                    }
+                    // check balance for each
+                    if(participant.getBalance() < splitPrice){
+                        request.setStatus("FAILED");
+                        return 12;
+                    }
+
+                    participants.add(participant);
+                }
+
+                // Create shared purchase information
+                String groupId = String.format("G%03d", groupCounter++);
+                LocalDateTime purchaseDate = LocalDateTime.now();
+
+                // Deduct balance and save purchases
+                for(User participant : participants){
+                    participant.setBalance(participant.getBalance() - splitPrice);
+                    String purchaseId = String.format("PUR%03d", purchaseCounter++);
+                    Purchase purchase = new Purchase(purchaseId, participant.getId(), productId, merchantId,
+                            finalPrice, splitPrice, purchaseDate, false, groupId);
+
+                    purchases.add(purchase);
+                }
+
+                // Reduce stock only once
+                ms.setStock(ms.getStock() - 1);
+
+                // Update request
+                request.setGroupId(groupId);
+                request.setStatus("COMPLETED");
+                return 0;
+            }
+        }
+        return 13;
+    }
 
     //-----4)priceDropProtection-------------------------------------
 

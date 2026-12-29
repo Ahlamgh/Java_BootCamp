@@ -1,6 +1,7 @@
 package com.store.capstone1.Controllor;
 
 import com.store.capstone1.Api.ApiResponse;
+import com.store.capstone1.Model.SplitRequest;
 import com.store.capstone1.Model.User;
 import com.store.capstone1.Service.UserService;
 import jakarta.validation.Valid;
@@ -115,38 +116,96 @@ public class UserController {
     }//end Detect--
 
     //-----------splitPayment-----------:
+    //----------1)Split Payment Request-----------
+    @PutMapping("/split-payment/{creatorId}/{productId}/{merchantId}")
+    public ResponseEntity<?> splitPayment(@PathVariable String creatorId, @PathVariable String productId,
+                                          @PathVariable String merchantId, @RequestBody ArrayList<String> userIds){
 
-    @PutMapping("/split-payment/{productId}/{merchantId}")
-    public ResponseEntity<?> splitPayment(@PathVariable String productId, @PathVariable String merchantId , @RequestBody
-                                            ArrayList<String>userIds){
-        int result = userService.splitPayment(productId,merchantId,userIds);
-        if (result == 7) {
+        int result = userService.splitPayment(creatorId, productId, merchantId, userIds);
+        if(result == 7){
             return ResponseEntity.status(400).body(new ApiResponse("User not found"));
         }
-        if (result == 6) {
+        if(result == 6){
             return ResponseEntity.status(400).body(new ApiResponse("At least two users are required"));
         }
-        if (result == 5) {
+        if(result == 5){
             return ResponseEntity.status(400).body(new ApiResponse("Product not found"));
         }
-
-        if (result == 4) {
+        if(result == 4){
             return ResponseEntity.status(400).body(new ApiResponse("Merchant not found"));
         }
-
-        if (result == 3) {
+        if(result == 3){
             return ResponseEntity.status(400).body(new ApiResponse("Merchant stock not found"));
         }
-
-        if (result == 2) {
+        if(result == 2){
             return ResponseEntity.status(400).body(new ApiResponse("Product out of stock"));
         }
-
-        if (result == 1) {
+        if(result == 1){
             return ResponseEntity.status(400).body(new ApiResponse("Insufficient user balance"));
         }
+
+        return ResponseEntity.status(200).body(new ApiResponse("Split payment request sent successfully"));
+    }//end Request Split
+
+    //--------2)GetPendingRequests-----------
+    @GetMapping("/pending-requests/{userId}")
+    public ResponseEntity<?> getPendingRequests(@PathVariable String userId){
+        ArrayList<SplitRequest> result = userService.getPendingRequests(userId);
+        if(result == null){
+            return ResponseEntity.status(400).body(new ApiResponse("User not found"));
+        }
+        return ResponseEntity.status(200).body(result);
+    }//end pending
+
+
+    //----------3)RespondToSplitPayment------------------
+    @PutMapping("/respond-split/{id}/{userId}/{response}")
+    public ResponseEntity<?> respondToSplitPayment(@PathVariable String id, @PathVariable String userId,
+                                                   @PathVariable String response){
+
+        int result = userService.respondToSplitPayment(id, userId, response);
+        if(result == 1){
+            return ResponseEntity.status(400).body(new ApiResponse("User not found"));
+        }
+        if(result == 2){
+            return ResponseEntity.status(400).body(new ApiResponse("Request already closed"));
+        }
+        if(result == 3){
+            return ResponseEntity.status(400).body(new ApiResponse("User is not a participant"));
+        }
+        if(result == 4){
+            return ResponseEntity.status(400).body(new ApiResponse("User already responded"));
+        }
+        if(result == 5){
+            return ResponseEntity.status(200).body(new ApiResponse("Split payment request rejected"));
+        }
+        if(result == 6){
+            return ResponseEntity.status(400).body(new ApiResponse("Response must be accept or reject"));
+        }
+        if(result == 7){
+            return ResponseEntity.status(200).body(new ApiResponse("You have accepted the request. We are waiting for the remaining participants to accept or reject it"));
+        }
+        if(result == 8){
+            return ResponseEntity.status(400).body(new ApiResponse("Product not found"));
+        }
+        if(result == 9){
+            return ResponseEntity.status(400).body(new ApiResponse("Merchant not found"));
+        }
+        if(result == 10){
+            return ResponseEntity.status(400).body(new ApiResponse("Product not available"));
+        }
+        if(result == 11){
+            return ResponseEntity.status(400).body(new ApiResponse("Product price has changed, Please create a new request"));
+        }
+        if(result == 12){
+            return ResponseEntity.status(400).body(new ApiResponse("Insufficient user balance"));
+        }
+        if(result == 13){
+            return ResponseEntity.status(400).body(new ApiResponse("Split request not found"));
+        }
+
         return ResponseEntity.status(200).body(new ApiResponse("Split payment completed successfully"));
-    }//endSplit
+    }//end Responsed
 
     //--------priceDropProtection----------------------------------------
     @PutMapping("/price-drop-protection/{userId}/{purchaseId}")
